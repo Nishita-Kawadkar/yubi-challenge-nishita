@@ -1,21 +1,31 @@
 """Run: python -m bondval"""
 from .baseline import Baseline
-from .evaluate import evaluate
+from .evaluate import evaluate, evaluate_ranges
 from .market import generate_market
+from .model import TEST_START, ValuationModel
 
 
 def main() -> None:
     market = generate_market()
-    traded = {t.bond_id for t in market.trades}
-    last_week = {t.bond_id for t in market.trades if t.day >= market.days - 7}
+    model = ValuationModel(market)
     print("SYNTHETIC DATA - not real market prices")
     print(f"Bonds: {len(market.bonds)}   Days: {market.days}   Trades: {len(market.trades)}")
-    print(f"Bonds that never traded: {len(market.bonds) - len(traded)}")
-    print(f"Bonds with no trade in the last 7 days: {len(market.bonds) - len(last_week)}")
 
-    print("\nBaseline error vs hidden true price (per 100 face value), days 60+")
-    for name, (count, mae, p90) in evaluate(market, Baseline(market)).items():
-        print(f"  {name:<22} n={count:<5} mean={mae:.3f}  90th pct={p90:.3f}")
+    print(f"\nTest period: days {TEST_START}-{market.days - 1}. Errors are per 100 face value.")
+    base = evaluate(market, Baseline(market), start_day=TEST_START, step=1)
+    print(f"  Baseline mean error: {base['all'][1]:.3f}")
+    print("  Model:  group   quotes  mean_error  truth_in_90%_range  median_width")
+    for name, (count, error, covered, width) in evaluate_ranges(market, model).items():
+        print(f"          {name:<7} {count:<7} {error:<11.3f} {covered:<19.1%} {width:.2f}")
+
+    print(f"\nSample quotes for day {market.days - 1}:")
+    for bond in market.bonds[:5]:
+        q = model.quote(bond.bond_id, market.days - 1)
+        if q is None:
+            print(f"  {bond.bond_id}: no quote (not enough evidence)")
+        else:
+            print(f"  {bond.bond_id} {bond.rating:<3} {q.price:7.2f}  range {q.low:.2f} - {q.high:.2f}"
+                  f"  {'stale' if q.stale else 'fresh'}")
 
 
 if __name__ == "__main__":

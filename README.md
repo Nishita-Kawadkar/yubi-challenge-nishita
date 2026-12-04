@@ -5,6 +5,8 @@ Yubi challenge, Problem 2. Work in progress.
 ## Run
     docker build -t bondval . && docker run --rm bondval
 
+Benchmark on six markets: `docker run --rm bondval python -m bondval.benchmark`
+
 Without Docker (Python 3.12 or newer):
 
     pip install -r requirements.txt
@@ -15,7 +17,7 @@ Without Docker (Python 3.12 or newer):
 ## Status
 - [x] Synthetic market with hidden true prices, price-from-yield
 - [x] Baseline estimator (recent peer spreads)
-- [ ] ML model and calibrated price ranges
+- [x] ML model and calibrated price ranges
 - [ ] Stress tests, benchmarks, demo
 
 All data is synthetic. Day-count conventions are not modelled.
