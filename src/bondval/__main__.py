@@ -2,7 +2,7 @@
 from .baseline import Baseline
 from .evaluate import evaluate, evaluate_ranges
 from .market import generate_market
-from .model import TEST_START, ValuationModel
+from .model import ValuationModel, split_days
 
 
 def main() -> None:
@@ -11,8 +11,8 @@ def main() -> None:
     print("SYNTHETIC DATA - not real market prices")
     print(f"Bonds: {len(market.bonds)}   Days: {market.days}   Trades: {len(market.trades)}")
 
-    print(f"\nTest period: days {TEST_START}-{market.days - 1}. Errors are per 100 face value.")
-    base = evaluate(market, Baseline(market), start_day=TEST_START, step=1)
+    print(f"\nTest period: days {split_days(market.days)[2]}-{market.days - 1}. Errors are per 100 face value.")
+    base = evaluate(market, Baseline(market), start_day=split_days(market.days)[2], step=1)
     print(f"  Baseline mean error: {base['all'][1]:.3f}")
     print("  Model:  group   quotes  mean_error  truth_in_90%_range  median_width")
     for name, (count, error, covered, width) in evaluate_ranges(market, model).items():

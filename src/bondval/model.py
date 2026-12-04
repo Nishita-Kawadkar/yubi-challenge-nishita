@@ -1,6 +1,7 @@
 """ML correction on top of the baseline, with conformal price ranges.
 
-Time split (days): train [15, 70), calibrate [70, 90), test [90, end).
+Time split by share of the history (days shown for the 120-day sample):
+train 1/8 to 7/12 [15, 70), calibrate to 3/4 [70, 90), test [90, end).
 Only observed trades are used as labels; the hidden true price is never read.
 """
 from dataclasses import dataclass
@@ -12,11 +13,15 @@ from .baseline import Baseline
 from .market import RATINGS, SECTORS, Market, govt_yield
 from .pricing import clean_price
 
-TRAIN_START, CALIB_START, TEST_START = 15, 70, 90
 STALE_DAYS = 7
 RECENT_DAYS = 5          # look-back for detecting that conditions have changed
 LOW_CONFIDENCE_WIDTH = 4.0
 REFUSE_WIDTH = 10.0      # per 100 face value; wider than this is not a usable quote
+
+
+def split_days(days: int):
+    """(train start, calibration start, test start) as shares of the history length."""
+    return days // 8, days * 7 // 12, days * 3 // 4
 
 
 @dataclass(frozen=True)
@@ -41,8 +46,7 @@ class ValuationModel:
     def __init__(self, market: Market, coverage: float = 0.90, adaptive: bool = True):
         if not 0 < coverage < 1:
             raise ValueError("coverage must be between 0 and 1")
-        if market.days <= TEST_START:
-            raise ValueError(f"need more than {TEST_START} days of data")
+        train_start, calib_start, self.test_start = split_days(market.days)
         self.coverage, self.adaptive = coverage, adaptive
         self._widen = {}
         self.baseline = Baseline(market)
@@ -50,8 +54,8 @@ class ValuationModel:
         for day, bond, spread in self.baseline.history:
             self.own.setdefault(bond.bond_id, []).append((day, spread))
 
-        train = self._rows(TRAIN_START, CALIB_START)
-        calib = self._rows(CALIB_START, TEST_START)
+        train = self._rows(train_start, calib_start)
+        calib = self._rows(calib_start, self.test_start)
         if len(train) < 100 or len(calib) < 50:
             raise ValueError("not enough trades to train and calibrate")
 
@@ -77,10 +81,10 @@ class ValuationModel:
 
     def widening(self, day: int) -> float:
         """>= 1. Grows when trades from the last few days miss by more than calibration did."""
-        if not self.adaptive or day <= TEST_START:
+        if not self.adaptive or day <= self.test_start:
             return 1.0
         if day not in self._widen:
-            rows = self._rows(max(TEST_START, day - RECENT_DAYS), day)
+            rows = self._rows(max(self.test_start, day - RECENT_DAYS), day)
             factor = 1.0
             if len(rows) >= 20:
                 x = np.array([r[0] for r in rows])

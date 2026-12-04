@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from .evaluate import evaluate_ranges
 from .market import generate_market
-from .model import TEST_START, ValuationModel
+from .model import ValuationModel, split_days
 
 
 def scenarios(seed: int = 42):
@@ -19,7 +19,7 @@ def main() -> None:
     days = None
     print("scenario                  adaptive  answered  mean_error  coverage  width")
     for name, market in scenarios():
-        days = len(market.bonds) * (market.days - TEST_START)
+        days = len(market.bonds) * (market.days - split_days(market.days)[2])
         for adaptive in (False, True):
             result = evaluate_ranges(market, ValuationModel(market, adaptive=adaptive))
             count, error, covered, width = result["all"]
