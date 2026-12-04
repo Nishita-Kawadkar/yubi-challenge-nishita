@@ -33,7 +33,7 @@ Many bonds rarely trade, so there is often no recent price. A single guessed num
 | 🟠 `LOW_CONFIDENCE` | Range wider than 4 per 100 face value |
 |    🔴 `REFUSED`     | No evidence, or range wider than 10   |
 
-## 📊 Results
+## Results
 
 > All results are on **synthetic data**, where the true price is known and used only for scoring.
 
@@ -52,10 +52,6 @@ Many bonds rarely trade, so there is often no recent price. A single guessed num
 | 2% wrong trade prices       |    88.2%     |    **92.6%**    |
 
 <sub>Share of true prices inside the 90% range, counting answered quotes only. In the shock case the adaptive model answers 74.1% of quotes.</sub>
-
-## Demo: during a market shock
-
-![Demo report showing estimates, ranges and status labels](docs/demo.png)
 
 ## How it works
 
@@ -143,6 +139,6 @@ Full write-up: [SUBMISSION.md](SUBMISSION.md)
 
 <div align="center">
 
-Built by **Nishita Kawadkar** (see the [audit log](SUBMISSION.md))
+Built by **Nishita Kawadkar**
 
 </div>
