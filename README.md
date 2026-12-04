@@ -1,41 +1,148 @@
-# Illiquid Bond Valuation with Calibrated Uncertainty
+<div align="center">
 
-Yubi challenge, Problem 2. Estimates a price and a 90% range for bonds that rarely trade, and refuses when the range is too wide to be useful.
+# Illiquid Bond Valuation
 
-## One command (build, test, run on sample data)
+### A price, a 90% range, and the honesty to say _“I don’t know”_
 
-    docker build -t bondval . && docker run --rm bondval
+[![ci](https://github.com/Nishita-Kawadkar/yubi-challenge-nishita/actions/workflows/ci.yml/badge.svg)](https://github.com/Nishita-Kawadkar/yubi-challenge-nishita/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-1.9.1-F7931E?logo=scikitlearn&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-one%20command-2496ED?logo=docker&logoColor=white)
 
-or `make run`. It runs the tests, evaluation, stress scenarios, latency report and a CSV quoting run.
+**Yubi Challenge · Problem 2 · Illiquid Asset Valuation & Uncertainty Calibration**
 
-## Execution flow
+</div>
 
-    market.py (synthetic) or data_io.py (CSV)
-      -> baseline.py   trade price -> spread; weighted peer average
-      -> model.py      ML correction, conformal range, adaptive widening, status
-      -> evaluate.py / stress.py / latency.py / cli.py / demo.py
+---
 
-## Run on your own data
+## Run it in one command
 
-A folder with three files (rates as decimals):
+```bash
+docker build -t bondval . && docker run --rm bondval
+```
 
-| File | Columns |
-|---|---|
-| `bonds.csv` | bond_id, rating (AAA, AA, A, BBB), sector (PSU, Bank, NBFC, Infra), coupon, years (to maturity at day 0) |
-| `trades.csv` | bond_id, day, price (clean, per 100) |
-| `curve.csv` | day (0, 1, 2, ...), level (government short rate) |
+Or `make run`. This builds, tests, evaluates, stress tests, times the model and prices a sample CSV dataset.
 
-Without Docker (Python 3.12+), after `pip install -r requirements.txt`:
+## The problem
 
-    # macOS/Linux: export PYTHONPATH=src
-    # Windows PowerShell: $env:PYTHONPATH="src"
-    python -m bondval.cli export sample
-    python -m bondval.cli quote sample      # writes sample/quotes.csv
+Many bonds rarely trade, so there is often no recent price. A single guessed number hides how unsure we are. This engine returns:
 
-Quotes are for the last day in `curve.csv`, using only earlier trades. Bad trade rows are rejected and counted.
+|       Status        | Meaning                               |
+| :-----------------: | ------------------------------------- |
+|       🟢 `OK`       | Estimate with a usable 90% range      |
+| 🟠 `LOW_CONFIDENCE` | Range wider than 4 per 100 face value |
+|    🔴 `REFUSED`     | No evidence, or range wider than 10   |
 
-Other commands: `pytest`, `python -m bondval`, `python -m bondval.stress`, `python -m bondval.benchmark`, `python -m bondval.latency`, `python -m bondval.demo` (writes `report.html`).
+## 📊 Results
 
-## Limits
+> All results are on **synthetic data**, where the true price is known and used only for scoring.
 
-All results use synthetic data. Day-count conventions are not modelled. The government curve shape is fixed: `level + 0.008 * (1 - exp(-years/4))`.
+|                                    | Baseline | **Model** |
+| ---------------------------------- | :------: | :-------: |
+| Mean price error per 100 (seed 42) |  0.712   | **0.426** |
+
+**23–41% lower error** than the baseline across six simulated markets.
+
+### When the market gets hit
+
+| Scenario                    | Fixed ranges | Adaptive ranges |
+| --------------------------- | :----------: | :-------------: |
+| Sudden spread shock         |    53.2%     |    **87.8%**    |
+| Thin market (40% of trades) |    94.3%     |    **95.5%**    |
+| 2% wrong trade prices       |    88.2%     |    **92.6%**    |
+
+<sub>Share of true prices inside the 90% range, counting answered quotes only. In the shock case the adaptive model answers 74.1% of quotes.</sub>
+
+## Demo: during a market shock
+
+![Demo report showing estimates, ranges and status labels](docs/demo.png)
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[(Bonds, trades,<br/>rate curve)] --> B[Price to spread]
+    B --> C[Baseline<br/>similar bonds]
+    C --> D[ML error<br/>correction]
+    D --> E[Conformal<br/>90% range]
+    E --> F[Adaptive<br/>widening]
+    F --> G{Range width}
+    G -->|up to 4| H[OK]
+    G -->|4 to 10| I[LOW_CONFIDENCE]
+    G -->|over 10| J[REFUSED]
+```
+
+A bond with no evidence at all is refused at the baseline step.
+
+## Guarantees checked by tests
+
+- Low ≤ estimate ≤ high
+- No look-ahead: later trades never change a quote
+- The hidden true price is never a model input
+- No quote without evidence, or wider than 10
+- Bad CSV trade rows are rejected and counted
+
+## Bring your own data
+
+| File         | Columns (rates as decimals)                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `bonds.csv`  | `bond_id`, `rating` (AAA, AA, A, BBB), `sector` (PSU, Bank, NBFC, Infra), `coupon`, `years` (to maturity at day 0) |
+| `trades.csv` | `bond_id`, `day`, `price` (clean, per 100)                                                                         |
+| `curve.csv`  | `day` (0, 1, 2, …), `level` (government short rate)                                                                |
+
+Quotes are for the last day in `curve.csv`, using only earlier trades.
+
+<details>
+<summary><b> Run without Docker (Python 3.12+)</b></summary>
+
+```bash
+pip install -r requirements.txt
+
+export PYTHONPATH=src          # macOS / Linux
+$env:PYTHONPATH="src"          # Windows PowerShell
+
+python -m bondval.cli export sample
+python -m bondval.cli quote sample     # writes sample/quotes.csv
+```
+
+| Command                       | What it does          |
+| ----------------------------- | --------------------- |
+| `pytest`                      | Run all tests         |
+| `python -m bondval`           | Main evaluation       |
+| `python -m bondval.stress`    | Stress scenarios      |
+| `python -m bondval.benchmark` | Six-market comparison |
+| `python -m bondval.latency`   | Speed report          |
+| `python -m bondval.demo`      | Writes `report.html`  |
+
+</details>
+
+## Project layout
+
+```text
+src/bondval/
+├── pricing.py     bond maths
+├── market.py      synthetic market
+├── data_io.py     CSV load and validation
+├── baseline.py    peer-spread estimate
+├── model.py       ML, ranges, status
+├── evaluate.py    scoring
+└── cli · stress · benchmark · latency · demo
+tests/             automated tests
+```
+
+## Honest limits
+
+- Not validated on real market data.
+- Day-count conventions are not modelled.
+- Government curve shape is fixed: `level + 0.008 * (1 - exp(-years/4))`.
+- Widening reacts only after new trades arrive.
+
+Full write-up: [SUBMISSION.md](SUBMISSION.md)
+
+---
+
+<div align="center">
+
+Built by **Nishita Kawadkar** (see the [audit log](SUBMISSION.md))
+
+</div>
