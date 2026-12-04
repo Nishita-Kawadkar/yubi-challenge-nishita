@@ -41,7 +41,10 @@ def govt_yield(years: float, level: float) -> float:
     return level + 0.008 * (1 - np.exp(-years / 4))
 
 
-def generate_market(n_bonds: int = 300, days: int = 120, seed: int = 42) -> Market:
+def generate_market(n_bonds: int = 300, days: int = 120, seed: int = 42,
+                    shock_day: int | None = None, shock_size: float = 1.4,
+                    trade_rate: float = 1.0) -> Market:
+    """shock_day: credit spreads jump by shock_size from that day. trade_rate < 1: thinner market."""
     if n_bonds <= 0 or days <= 0:
         raise ValueError("n_bonds and days must be positive")
     rng = np.random.default_rng(seed)
@@ -49,6 +52,9 @@ def generate_market(n_bonds: int = 300, days: int = 120, seed: int = 42) -> Mark
     # Shared daily moves: rate level and credit conditions (random walks).
     level = 0.065 + np.cumsum(rng.normal(0, 0.0003, days))
     credit = np.exp(np.cumsum(rng.normal(0, 0.01, days)))
+
+    if shock_day is not None:
+        credit[shock_day:] *= shock_size
 
     bonds, trades, truth = [], [], {}
     for i in range(n_bonds):
@@ -69,7 +75,7 @@ def generate_market(n_bonds: int = 300, days: int = 120, seed: int = 42) -> Mark
             ytm = govt_yield(remaining, level[day]) + spread * credit[day] + own
             price = clean_price(coupon, ytm, remaining)
             truth[(bond.bond_id, day)] = price
-            if rng.random() < 0.005 + 0.6 * liquidity ** 2:
+            if rng.random() < (0.005 + 0.6 * liquidity ** 2) * trade_rate:
                 noise = rng.normal(0, 0.05 + 0.40 * (1 - liquidity))
                 trades.append(Trade(bond.bond_id, day, round(float(price + noise), 4)))
 

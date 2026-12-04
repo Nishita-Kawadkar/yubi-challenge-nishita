@@ -14,6 +14,9 @@ from .pricing import clean_price
 
 TRAIN_START, CALIB_START, TEST_START = 15, 70, 90
 STALE_DAYS = 7
+RECENT_DAYS = 5          # look-back for detecting that conditions have changed
+LOW_CONFIDENCE_WIDTH = 4.0
+REFUSE_WIDTH = 10.0      # per 100 face value; wider than this is not a usable quote
 
 
 @dataclass(frozen=True)
@@ -22,6 +25,7 @@ class Quote:
     low: float
     high: float
     stale: bool
+    status: str  # "OK" or "LOW_CONFIDENCE"
 
 
 def conformal_quantile(scores, coverage: float) -> float:
@@ -34,11 +38,13 @@ def conformal_quantile(scores, coverage: float) -> float:
 
 
 class ValuationModel:
-    def __init__(self, market: Market, coverage: float = 0.90):
+    def __init__(self, market: Market, coverage: float = 0.90, adaptive: bool = True):
         if not 0 < coverage < 1:
             raise ValueError("coverage must be between 0 and 1")
         if market.days <= TEST_START:
             raise ValueError(f"need more than {TEST_START} days of data")
+        self.coverage, self.adaptive = coverage, adaptive
+        self._widen = {}
         self.baseline = Baseline(market)
         self.own = {}  # bond_id -> [(day, spread)], oldest first
         for day, bond, spread in self.baseline.history:
@@ -68,6 +74,22 @@ class ValuationModel:
             part = scores[stale == group]
             q = conformal_quantile(part, coverage)
             self.q[group] = q if np.isfinite(q) else conformal_quantile(scores, coverage)
+
+    def widening(self, day: int) -> float:
+        """>= 1. Grows when trades from the last few days miss by more than calibration did."""
+        if not self.adaptive or day <= TEST_START:
+            return 1.0
+        if day not in self._widen:
+            rows = self._rows(max(TEST_START, day - RECENT_DAYS), day)
+            factor = 1.0
+            if len(rows) >= 20:
+                x = np.array([r[0] for r in rows])
+                miss = np.abs(np.array([r[1] for r in rows]) - self.mean_model.predict(x))
+                scores = miss / self._scale(x) / np.array([self.q[r[2]] for r in rows])
+                factor = conformal_quantile(scores, self.coverage)
+                factor = max(1.0, factor) if np.isfinite(factor) else 1.0
+            self._widen[day] = factor
+        return self._widen[day]
 
     @staticmethod
     def _fit(x, y):
@@ -105,7 +127,7 @@ class ValuationModel:
         return rows
 
     def quote_many(self, bond_ids, day: int) -> dict:
-        """Quotes for several bonds. A bond with no evidence maps to None."""
+        """Quotes for several bonds. None means refused: no evidence, or range too wide."""
         found = {b: self._features(b, day) for b in bond_ids}
         known = [b for b in bond_ids if found[b]]
         out = {b: None for b in bond_ids}
@@ -118,10 +140,13 @@ class ValuationModel:
             bond = self.baseline.bonds[b]
             years = bond.years - day / 365
             gov = govt_yield(years, self.baseline.level[day])
-            half = self.q[stale] * scale
+            half = self.q[stale] * scale * self.widening(day)
             price, low, high = (clean_price(bond.coupon, gov + s, years)
                                 for s in (spread, spread + half, spread - half))
-            out[b] = Quote(price, low, high, stale)
+            if high - low > REFUSE_WIDTH:
+                continue
+            status = "LOW_CONFIDENCE" if high - low > LOW_CONFIDENCE_WIDTH else "OK"
+            out[b] = Quote(price, low, high, stale, status)
         return out
 
     def quote(self, bond_id: str, day: int):

@@ -18,6 +18,8 @@ Without Docker (Python 3.12 or newer):
 - [x] Synthetic market with hidden true prices, price-from-yield
 - [x] Baseline estimator (recent peer spreads)
 - [x] ML model and calibrated price ranges
-- [ ] Stress tests, benchmarks, demo
+- [x] Stress tests, benchmarks, demo
+
+Stress scenarios: `python -m bondval.stress`. Demo page: `python -m bondval.demo`, then open `report.html`.
 
 All data is synthetic. Day-count conventions are not modelled.
