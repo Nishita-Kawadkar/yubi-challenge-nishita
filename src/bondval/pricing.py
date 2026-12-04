@@ -18,3 +18,17 @@ def clean_price(coupon: float, ytm: float, years: float, freq: int = 2) -> float
     dirty = np.sum(flows * (1 + ytm / freq) ** (-times * freq))
     accrued = 100 * coupon / freq * (1 - times[0] * freq)
     return float(dirty - accrued)
+
+
+def yield_from_price(price: float, coupon: float, years: float, freq: int = 2) -> float:
+    """Invert clean_price by bisection (price falls steadily as yield rises)."""
+    low, high = -0.5, 2.0
+    if not clean_price(coupon, high, years, freq) <= price <= clean_price(coupon, low, years, freq):
+        raise ValueError("price is outside the solvable yield range")
+    for _ in range(60):
+        mid = (low + high) / 2
+        if clean_price(coupon, mid, years, freq) > price:
+            low = mid
+        else:
+            high = mid
+    return (low + high) / 2

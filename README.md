@@ -14,7 +14,7 @@ Without Docker (Python 3.12 or newer):
 
 ## Status
 - [x] Synthetic market with hidden true prices, price-from-yield
-- [ ] Baseline estimator
+- [x] Baseline estimator (recent peer spreads)
 - [ ] ML model and calibrated price ranges
 - [ ] Stress tests, benchmarks, demo
 

@@ -1,6 +1,6 @@
 import pytest
 
-from bondval.pricing import clean_price
+from bondval.pricing import clean_price, yield_from_price
 
 
 def test_par_bond_prices_at_100():
@@ -20,3 +20,14 @@ def test_known_zero_coupon_value():
 def test_bad_inputs_rejected(years, freq):
     with pytest.raises(ValueError):
         clean_price(0.08, 0.08, years, freq)
+
+
+@pytest.mark.parametrize("ytm", [0.01, 0.075, 0.25])
+def test_yield_round_trip(ytm):
+    price = clean_price(0.08, ytm, 6.7)
+    assert yield_from_price(price, 0.08, 6.7) == pytest.approx(ytm, abs=1e-9)
+
+
+def test_impossible_price_rejected():
+    with pytest.raises(ValueError):
+        yield_from_price(-5, 0.08, 5)

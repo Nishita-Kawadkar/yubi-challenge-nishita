@@ -33,6 +33,7 @@ class Market:
     trades: list
     true_price: dict  # (bond_id, day) -> price. For evaluation only, never a model input.
     days: int
+    govt_level: tuple  # observable government rate level, one per day
 
 
 def govt_yield(years: float, level: float) -> float:
@@ -73,4 +74,4 @@ def generate_market(n_bonds: int = 300, days: int = 120, seed: int = 42) -> Mark
                 trades.append(Trade(bond.bond_id, day, round(float(price + noise), 4)))
 
     trades.sort(key=lambda t: (t.day, t.bond_id))
-    return Market(bonds, trades, truth, days)
+    return Market(bonds, trades, truth, days, tuple(float(x) for x in level))
