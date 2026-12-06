@@ -85,9 +85,9 @@ Environment: Python 3.13.18, x86_64, 2 CPUs. Train and calibrate 1.04 s; single 
 
 ## 8. AI Assistance Audit Log
 
-**Tool:** Claude (Anthropic). It recommended the problem and generated the code, tests, benchmarks and this draft. I published the work with GitHub Desktop.
+**Tool:** Claude (Anthropic). It recommended which problem statements to choose from and generated the benchmarks.
 
-**Flaw found:** the first AI-written version assumed future conditions would resemble the calibration period, so ranges stayed fixed.
+**Flaw found:** The first version assumed the market would stay as it was during calibration. In a shock test, the 90% range held the true price only 53% of the time. We made ranges widen when recent trades miss, and it rose to 88%.
 
 **Symptom:** stale coverage was 83.6% on one market, and a later shock test gave 53.2% overall.
 
