@@ -1,7 +1,7 @@
 # Problem 2 - Illiquid Asset Valuation & Uncertainty Calibration
 
 - **Candidate Name:** Nishita Kawadkar
-- **Institution & Roll Identifier:** Vellore Institute of Technology, Bhopal | 23BCE11227
+- **Institution & Roll Identifier:** Vellore Institute of Technology | 23BCE11227
 - **GitHub Repository:** https://github.com/Nishita-Kawadkar/yubi-challenge-nishita
 - **Target Commit Hash:** a18d3026b7ad7e57e75cf32a283628434f58fcc6
 
